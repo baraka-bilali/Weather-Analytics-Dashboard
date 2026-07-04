@@ -55,16 +55,33 @@ TEMPLATES = [
 
 WSGI_APPLICATION = "config.wsgi.application"
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": config("POSTGRES_DB", default="weather_db"),
-        "USER": config("POSTGRES_USER", default="weather_user"),
-        "PASSWORD": config("POSTGRES_PASSWORD", default="weather_pass"),
-        "HOST": config("POSTGRES_HOST", default="localhost"),
-        "PORT": config("POSTGRES_PORT", default="5432"),
+SUPABASE_URL = config("SUPABASE_URL", default="")
+SUPABASE_PUBLISHABLE_KEY = config("SUPABASE_PUBLISHABLE_KEY", default="")
+SUPABASE_DB_PASSWORD = config("SUPABASE_DB_PASSWORD", default="")
+
+if SUPABASE_DB_PASSWORD:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": "postgres",
+            "USER": "postgres",
+            "PASSWORD": SUPABASE_DB_PASSWORD,
+            "HOST": config("SUPABASE_DB_HOST", default="db.ixyasxoovtczcocbxcya.supabase.co"),
+            "PORT": config("SUPABASE_DB_PORT", default="5432"),
+            "OPTIONS": {"sslmode": "require"},
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": config("POSTGRES_DB", default="weather_db"),
+            "USER": config("POSTGRES_USER", default="weather_user"),
+            "PASSWORD": config("POSTGRES_PASSWORD", default="weather_pass"),
+            "HOST": config("POSTGRES_HOST", default="localhost"),
+            "PORT": config("POSTGRES_PORT", default="5432"),
+        }
+    }
 
 AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.UserAttributeSimilarityValidator"},

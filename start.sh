@@ -105,25 +105,31 @@ Puis relancez :
 }
 
 info "Démarrage du Weather Analytics Dashboard..."
+
+# Nettoyage préventif Podman (conteneurs partiellement créés)
+if [ "$CONTAINER_CMD" = "podman" ] && command -v podman-compose &>/dev/null; then
+  warn "Nettoyage des conteneurs précédents (Podman)..."
+  podman-compose down --remove-orphans 2>/dev/null || true
+fi
+
 echo ""
 echo "============================================================"
 echo "  Weather Analytics Dashboard"
 echo "============================================================"
 echo ""
 echo "  PREMIER LANCEMENT : le build peut prendre 5 à 15 minutes."
-echo "  Attendez la fin du build — le port s'affiche quand c'est prêt."
 echo ""
-echo "  Une fois démarré, ouvrez dans votre navigateur :"
+echo "  IMPORTANT — Ouvrez l'UNE de ces URLs (PAS seulement :5173) :"
 echo ""
-echo "    Dashboard   →  http://localhost"
-echo "    Alternative →  http://localhost:8080"
-echo "    Flower      →  http://localhost/flower/  (admin / admin)"
+echo "    ★ Dashboard principal  →  http://localhost"
+echo "    ★ Alternative        →  http://localhost:8080"
+echo "    Frontend direct        →  http://localhost:5173"
+echo "    Flower (monitoring)    →  http://localhost/flower/"
 echo ""
-echo "  Utilisation :"
-echo "    1. Ouvrez http://localhost"
-echo "    2. Menu « Recherche »"
-echo "    3. Saisissez une ville (ex: Kinshasa, Paris)"
-echo "    4. Suivez la progression des 7 tâches Celery"
+echo "  Le port 5173 affiché dans les logs Vite est INTERNE au conteneur."
+echo "  Utilisez http://localhost une fois TOUS les services démarrés."
+echo ""
+echo "  Si erreur Podman, exécutez d'abord : ./reset.sh"
 echo ""
 echo "============================================================"
 echo ""

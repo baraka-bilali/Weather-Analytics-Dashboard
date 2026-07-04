@@ -65,22 +65,24 @@ def dispatch_weather_pipeline(report_id: int) -> str:
 
     create_task_executions(report)
 
+    error_sig = handle_pipeline_error.s(report_id)
+
     parallel_group = group(
-        fetch_current_weather.s(report_id),
-        fetch_forecast.s(report_id),
-        fetch_air_quality.s(report_id),
-        fetch_wind_info.s(report_id),
-        fetch_uv_index.s(report_id),
+        fetch_current_weather.s(report_id).set(link_error=error_sig),
+        fetch_forecast.s(report_id).set(link_error=error_sig),
+        fetch_air_quality.s(report_id).set(link_error=error_sig),
+        fetch_wind_info.s(report_id).set(link_error=error_sig),
+        fetch_uv_index.s(report_id).set(link_error=error_sig),
     )
 
     workflow = chord(
         parallel_group,
         chain(
-            calculate_comfort_index_task.s(report_id),
-            generate_summary_task.s(report_id),
+            calculate_comfort_index_task.s(report_id).set(link_error=error_sig),
+            generate_summary_task.s(report_id).set(link_error=error_sig),
         ),
     )
-    pipeline = workflow.apply_async(link_error=handle_pipeline_error.s(report_id))
+    pipeline = workflow.apply_async()
 
     group_id = pipeline.id
     report.celery_group_id = group_id

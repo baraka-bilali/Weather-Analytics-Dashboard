@@ -376,8 +376,45 @@ docker compose up --build
 ### Le port / dashboard n'apparaît pas
 
 - Le **build est encore en cours** — attendez la fin (`npm install`, build backend, etc.)
-- Vérifiez que `weather_nginx` est démarré : `docker compose ps`
-- Essayez **http://localhost:8080** si le port 80 est occupé
+- Vérifiez que `weather_nginx` est démarré : `docker compose ps` ou `podman-compose ps`
+- Ouvrez **http://localhost** ou **http://localhost:8080** (pas seulement :5173)
+
+### `localhost:5173` → ERR_CONNECTION_REFUSED
+
+**Ne vous fiez pas au message Vite `Local: http://localhost:5173/`** — ce port est **à l'intérieur du conteneur**.
+
+| URL correcte | Quand l'utiliser |
+|--------------|------------------|
+| **http://localhost** | Dashboard complet (recommandé) |
+| **http://localhost:8080** | Si le port 80 est occupé |
+| http://localhost:5173 | Frontend seul (API peut ne pas répondre) |
+
+### Podman — conteneurs introuvables / `no such container`
+
+Erreurs comme :
+```
+Error: "weather_postgres" is not a valid container
+Error: short-name "nginx:alpine" did not resolve
+```
+
+**Cause :** Podman exige des noms d'images complets et un démarrage propre.
+
+**Solution :**
+
+```bash
+cd ~/Public/Weather\ Analytics\ Dashboard
+chmod +x reset.sh start.sh
+./reset.sh
+./start.sh
+```
+
+Vérifiez que tous les conteneurs tournent :
+
+```bash
+podman-compose ps
+```
+
+Vous devez voir **10 services Up** (postgres, redis, backend, 3 workers, beat, flower, frontend, nginx).
 
 ### Windows — Docker Desktop non démarré
 
