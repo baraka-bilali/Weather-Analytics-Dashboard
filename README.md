@@ -1,6 +1,6 @@
 # Weather Analytics Dashboard
 
-Plateforme météo intelligente démontrant la **parallélisation des tâches** avec **Celery + Redis**, une API **Django REST**, un frontend **React**, et une infrastructure **conteneurisée** (Docker / Podman).
+Plateforme météo intelligente démontrant la **parallélisation des tâches** avec **Celery + Redis**, une API **Django REST**, un frontend **React**, une intégration **Supabase** optionnelle, et une infrastructure **conteneurisée** (Docker / Podman).
 
 > Projet universitaire — prêt pour soutenance et partage sur GitHub.
 
@@ -9,12 +9,15 @@ Plateforme météo intelligente démontrant la **parallélisation des tâches** 
 ## Sommaire
 
 - [Présentation](#présentation)
+- [Pourquoi une base de données si on a des APIs ?](#pourquoi-une-base-de-données-si-on-a-des-apis-)
 - [Démarrage rapide](#démarrage-rapide)
   - [Windows](#windows)
   - [Linux / Ubuntu](#linux--ubuntu)
 - [Accéder au dashboard](#accéder-au-dashboard)
 - [Architecture](#architecture)
 - [Parallélisation Celery](#parallélisation-celery)
+- [Intégration Supabase](#intégration-supabase)
+- [Stack technique](#stack-technique)
 - [API REST](#api-rest)
 - [Structure du projet](#structure-du-projet)
 - [Variables d'environnement](#variables-denvironnement)
@@ -35,6 +38,28 @@ Lorsqu'un utilisateur recherche une ville (ex: **Kinshasa**), l'application **ne
 
 ---
 
+## Pourquoi une base de données si on a des APIs ?
+
+L'API OpenWeatherMap et PostgreSQL ne remplissent pas le même rôle :
+
+| Rôle | OpenWeatherMap (API externe) | PostgreSQL (votre base) |
+|------|------------------------------|-------------------------|
+| Données | Météo en temps réel, à la demande | Rapports, historique, état des tâches |
+| Durée de vie | Éphémère (chaque appel = un snapshot) | Persistant (jours, semaines…) |
+| Contrôle | Quotas, latence, indisponibilité | Vous décidez quoi stocker et combien de temps |
+
+Dans ce projet, la base sert à :
+
+- **Coordonner les 7 tâches Celery** exécutées en parallèle
+- **Suivre la progression** (polling frontend sans rappeler l'API météo)
+- **Conserver l'historique** des recherches
+- **Stocker les calculs propres** (indice de confort, résumé naturel)
+- **Éviter de surcharger** l'API externe à chaque rafraîchissement
+
+> **Redis** gère la file d'attente Celery (messages temporaires). **PostgreSQL** conserve les données métier (rapports, villes, historique).
+
+---
+
 ## Démarrage rapide
 
 ### Prérequis communs
@@ -43,6 +68,7 @@ Lorsqu'un utilisateur recherche une ville (ex: **Kinshasa**), l'application **ne
 |-----------|------|
 | Clé API OpenWeatherMap (gratuite) | https://openweathermap.org/api |
 | Git | https://git-scm.com/ |
+| (Optionnel) Projet Supabase | https://supabase.com |
 
 > La clé API peut mettre **jusqu'à 2 h** à s'activer après inscription.
 
@@ -66,14 +92,14 @@ git clone https://github.com/VOTRE_USERNAME/weather-analytics-dashboard.git
 cd weather-analytics-dashboard
 ```
 
-#### 3. Configurer la clé API
+#### 3. Configurer l'environnement
 
 ```powershell
 copy .env.example .env
 notepad .env
 ```
 
-Modifiez cette ligne :
+Modifiez au minimum :
 
 ```env
 WEATHER_API_KEY=votre_cle_openweathermap
@@ -124,7 +150,7 @@ git clone https://github.com/VOTRE_USERNAME/weather-analytics-dashboard.git
 cd weather-analytics-dashboard
 ```
 
-#### 3. Configurer la clé API
+#### 3. Configurer l'environnement
 
 ```bash
 cp .env.example .env
@@ -174,10 +200,11 @@ Le port **n'apparaît pas pendant le build** (téléchargement des images, `npm 
 
 | URL | Description |
 |-----|-------------|
-| **http://localhost** | Dashboard principal |
+| **http://localhost** | Dashboard principal (recommandé) |
 | **http://localhost:8080** | Alternative si le port 80 est occupé |
 | http://localhost/flower/ | Monitoring Celery (login : `admin` / `admin`) |
 | http://localhost/api/weather/search/ | API REST |
+| http://localhost:5173 | Frontend Vite seul (dev — proxy API intégré) |
 
 ### Utiliser l'interface (étape par étape)
 
@@ -231,7 +258,7 @@ Redis (Message Broker)
         ↓
  OpenWeatherMap API
         ↓
-   PostgreSQL
+   PostgreSQL (local ou Supabase)
 ```
 
 ### Conteneurs
@@ -240,7 +267,7 @@ Redis (Message Broker)
 |---------|------|
 | `frontend` | Interface React |
 | `backend` | API Django REST |
-| `postgres` | Base de données |
+| `postgres` | Base de données locale (par défaut) |
 | `redis` | Broker Celery |
 | `nginx` | Reverse proxy (ports 80 et 8080) |
 | `celery-worker-1/2/3` | Workers parallèles |
@@ -255,7 +282,7 @@ Redis (Message Broker)
                     ┌─ Task 1 : Météo actuelle ────────┐
                     ├─ Task 2 : Prévisions 5 jours ────┤
 POST /search/  →    ├─ Task 3 : Qualité de l'air ──────┤  GROUP (parallèle)
-                    ├─ Task 4 : Informations vent ─────┤
+                    ├─ Task 4 : Informations vent ──────┤
                     └─ Task 5 : Indice UV ─────────────┘
                                     ↓
                               CHORD callback
@@ -275,6 +302,55 @@ POST /search/  →    ├─ Task 3 : Qualité de l'air ──────┤  G
 | 6 | Indice de confort | Séquentiel |
 | 7 | Résumé naturel | Séquentiel |
 
+Les erreurs du pipeline sont gérées via `link_error` sur **chaque tâche individuelle** (contrainte Celery : on ne peut pas attacher un `link_error` directement à un `group` ou `chord`).
+
+---
+
+## Intégration Supabase
+
+Le projet supporte **Supabase** en complément de la stack locale. Ce n'est pas un remplacement de l'API météo — c'est une option pour héberger la base PostgreSQL et utiliser le client Supabase côté frontend.
+
+### Configuration frontend (React + Vite)
+
+Créez `frontend/.env.local` :
+
+```env
+VITE_SUPABASE_URL=https://votre-projet.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=votre_cle_publishable
+```
+
+Le client est disponible dans `frontend/src/lib/supabase.js` :
+
+```javascript
+import { supabase, isSupabaseConfigured } from './lib/supabase';
+
+if (isSupabaseConfigured()) {
+  const { data } = await supabase.from('ma_table').select('*');
+}
+```
+
+> Vite utilise le préfixe `VITE_` (et non `NEXT_PUBLIC_` comme dans Next.js).
+
+### Configuration backend (Django → PostgreSQL Supabase)
+
+Dans `.env` à la racine du projet :
+
+```env
+SUPABASE_URL=https://votre-projet.supabase.co
+SUPABASE_PUBLISHABLE_KEY=votre_cle_publishable
+SUPABASE_DB_PASSWORD=votre_mot_de_passe_db
+```
+
+Le mot de passe se trouve dans le dashboard Supabase : **Settings → Database → Connection string**.
+
+Quand `SUPABASE_DB_PASSWORD` est renseigné, Django bascule automatiquement vers PostgreSQL Supabase (`db.<project-ref>.supabase.co`). Sinon, il utilise le conteneur PostgreSQL local.
+
+Après bascule vers Supabase, appliquez les migrations :
+
+```bash
+docker compose exec backend python manage.py migrate
+```
+
 ---
 
 ## Stack technique
@@ -282,9 +358,9 @@ POST /search/  →    ├─ Task 3 : Qualité de l'air ──────┤  G
 | Couche | Technologies |
 |--------|-------------|
 | Backend | Python 3.12, Django 5, DRF, Celery |
-| Frontend | React 18, Vite, Axios |
+| Frontend | React 18, Vite, Axios, Supabase JS |
 | Infra | Docker / Podman, Nginx |
-| Data | PostgreSQL 16, Redis 7 |
+| Data | PostgreSQL 16 (local ou Supabase), Redis 7 |
 
 ---
 
@@ -305,6 +381,7 @@ Réponse `202 Accepted` — le traitement est asynchrone via Celery.
 | GET | `/api/weather/report/{id}/` | Rapport complet |
 | GET | `/api/tasks/status/{id}/` | Progression des tâches |
 | GET | `/api/weather/history/` | Historique |
+| GET | `/api/weather/reports/` | Liste des rapports récents |
 
 ---
 
@@ -316,13 +393,16 @@ weather-analytics-dashboard/
 │   └── apps/weather/
 │       ├── api/          # Vues REST
 │       ├── services/     # Couche météo (SOLID)
-│       ├── tasks/        # Tâches Celery
+│       ├── tasks/        # Tâches Celery + orchestrateur
 │       └── models/       # Modèles DB
 ├── frontend/             # React + Vite
+│   ├── src/lib/supabase.js   # Client Supabase
+│   └── .env.local            # Variables Vite (non versionné)
 ├── nginx/                # Config reverse proxy
 ├── docker-compose.yml
 ├── start.sh              # Lancement Linux
 ├── start.bat             # Lancement Windows
+├── reset.sh              # Reset Podman / conteneurs
 ├── .env.example
 └── README.md
 ```
@@ -334,14 +414,38 @@ weather-analytics-dashboard/
 Copiez `.env.example` vers `.env` :
 
 ```env
-WEATHER_API_KEY=votre_cle_openweathermap   # OBLIGATOIRE
+# Obligatoire
+WEATHER_API_KEY=votre_cle_openweathermap
+
+# Django
 SECRET_KEY=change-me-to-a-secure-random-string
 DEBUG=True
+ALLOWED_HOSTS=localhost,127.0.0.1,backend,nginx
+
+# PostgreSQL local (par défaut)
+POSTGRES_DB=weather_db
+POSTGRES_USER=weather_user
+POSTGRES_PASSWORD=weather_pass
+POSTGRES_HOST=postgres
+POSTGRES_PORT=5432
+
+# Redis / Celery
+CELERY_BROKER_URL=redis://redis:6379/0
+CELERY_RESULT_BACKEND=redis://redis:6379/1
+
+# Flower (monitoring)
 FLOWER_USER=admin
 FLOWER_PASSWORD=admin
+
+# Supabase (optionnel)
+SUPABASE_URL=https://votre-projet.supabase.co
+SUPABASE_PUBLISHABLE_KEY=votre_cle_publishable
+SUPABASE_DB_PASSWORD=
 ```
 
-> **Ne commitez jamais le fichier `.env`** — il est dans `.gitignore`.
+Pour le frontend, créez `frontend/.env.local` avec les variables `VITE_SUPABASE_*`.
+
+> **Ne commitez jamais `.env` ni `frontend/.env.local`** — ils contiennent des secrets.
 
 ---
 
@@ -369,9 +473,35 @@ docker compose logs -f celery-worker-1
 docker compose up --build
 ```
 
+### Tester l'API manuellement
+
+```bash
+curl -X POST http://localhost/api/weather/search/ \
+  -H "Content-Type: application/json" \
+  -d '{"city":"Kinshasa"}'
+```
+
 ---
 
 ## Dépannage
+
+### « Une erreur interne est survenue » lors d'une recherche
+
+Consultez les logs backend :
+
+```bash
+docker compose logs -f backend
+# ou
+podman logs --tail 50 weather_backend
+```
+
+**Cause fréquente (corrigée) :** erreur Celery `Cannot add link to group: do that on individual tasks`. Le `link_error` doit être attaché à chaque tâche du pipeline, pas au chord entier. Vérifiez que `backend/apps/weather/tasks/orchestrator.py` est à jour.
+
+**Autres causes possibles :**
+
+- Workers Celery non démarrés → `docker compose ps`
+- Clé API OpenWeatherMap invalide ou non activée
+- Redis ou PostgreSQL indisponible
 
 ### Le port / dashboard n'apparaît pas
 
@@ -387,11 +517,12 @@ docker compose up --build
 |--------------|------------------|
 | **http://localhost** | Dashboard complet (recommandé) |
 | **http://localhost:8080** | Si le port 80 est occupé |
-| http://localhost:5173 | Frontend seul (API peut ne pas répondre) |
+| http://localhost:5173 | Frontend seul (proxy API vers backend) |
 
 ### Podman — conteneurs introuvables / `no such container`
 
 Erreurs comme :
+
 ```
 Error: "weather_postgres" is not a valid container
 Error: short-name "nginx:alpine" did not resolve
@@ -443,6 +574,12 @@ Utilisez **`podman-compose`** ou **`./start.sh`** (corrigé pour Podman).
 - Attendez l'activation de la clé (jusqu'à 2 h après inscription)
 - Relancez : `docker compose down && docker compose up --build`
 
+### Supabase — connexion base de données
+
+- La clé `publishable` ne suffit pas pour Django — il faut `SUPABASE_DB_PASSWORD`
+- Après changement de base, exécutez `python manage.py migrate`
+- Vérifiez que le host Supabase est accessible depuis vos conteneurs (SSL requis)
+
 ### Chemin avec espaces (Linux)
 
 ```bash
@@ -453,10 +590,11 @@ cd "$HOME/Public/Weather Analytics Dashboard"
 
 ## Sécurité
 
-- Clés API dans `.env` uniquement
+- Clés API et secrets dans `.env` / `frontend/.env.local` uniquement
 - CORS configuré
 - Validation des entrées (DRF serializers)
 - Gestion centralisée des exceptions
+- Connexion Supabase PostgreSQL en SSL (`sslmode=require`)
 
 ---
 
@@ -464,4 +602,4 @@ cd "$HOME/Public/Weather Analytics Dashboard"
 
 Projet universitaire — **Weather Analytics Dashboard**
 
-Démonstration de parallélisation Celery, message broker Redis, et conteneurisation Docker.
+Démonstration de parallélisation Celery, message broker Redis, conteneurisation Docker, et intégration Supabase optionnelle.
