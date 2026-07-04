@@ -1,0 +1,117 @@
+.hero {
+  text-align: center;
+  padding: 3rem 0;
+}
+
+.hero-cta {
+  margin-top: 1rem;
+  font-size: 1.1rem;
+  padding: 1rem 2rem;
+}
+
+.architecture-diagram {
+  margin: 2rem 0;
+}
+
+.architecture-diagram h2,
+.tasks-section h2 {
+  margin-bottom: 1rem;
+}
+
+.diagram {
+  background: var(--bg-secondary);
+  padding: 1.5rem;
+  border-radius: 8px;
+  font-family: 'Courier New', monospace;
+  font-size: 0.85rem;
+  line-height: 1.6;
+  color: var(--accent);
+  overflow-x: auto;
+}
+
+.features {
+  margin: 2rem 0;
+}
+
+.feature-card {
+  text-align: center;
+}
+
+.feature-icon {
+  font-size: 2.5rem;
+  display: block;
+  margin-bottom: 0.75rem;
+}
+
+.feature-card h3 {
+  margin-bottom: 0.5rem;
+}
+
+.feature-card p {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}
+
+.tasks-section {
+  margin-top: 2rem;
+}
+
+.tasks-desc {
+  color: var(--text-secondary);
+  margin-bottom: 1.5rem;
+}
+
+.tasks-desc code {
+  background: var(--bg-secondary);
+  padding: 0.15rem 0.4rem;
+  border-radius: 4px;
+  color: var(--accent);
+}
+
+.task-pipeline {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.task-pipeline li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  background: var(--bg-glass);
+  border-radius: 8px;
+}
+
+.task-pipeline li.parallel {
+  border-left: 3px solid var(--running);
+}
+
+.task-pipeline li.sequential {
+  border-left: 3px solid var(--warning);
+}
+
+.task-num {
+  background: var(--accent);
+  color: var(--bg-primary);
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.85rem;
+  flex-shrink: 0;
+}
+
+.parallel-badge {
+  margin-left: auto;
+  font-size: 0.7rem;
+  padding: 0.2rem 0.5rem;
+  background: rgba(59, 130, 246, 0.2);
+  color: var(--running);
+  border-radius: 4px;
+  text-transform: uppercase;
+}

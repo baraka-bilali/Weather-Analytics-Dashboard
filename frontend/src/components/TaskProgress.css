@@ -1,0 +1,81 @@
+.task-progress-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.5rem;
+}
+
+.task-progress-header h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.progress-percent {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.progress-stats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  color: var(--text-secondary);
+  margin-bottom: 1.25rem;
+}
+
+.running-indicator {
+  color: var(--running);
+  animation: pulse 1.5s infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+.task-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.task-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.75rem 1rem;
+  background: var(--bg-glass);
+  border-radius: 8px;
+  border-left: 3px solid var(--pending);
+}
+
+.task-item.task-running {
+  border-left-color: var(--running);
+  background: rgba(59, 130, 246, 0.08);
+}
+
+.task-item.task-completed {
+  border-left-color: var(--success);
+}
+
+.task-item.task-failed {
+  border-left-color: var(--danger);
+}
+
+.task-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.task-name {
+  font-weight: 500;
+  font-size: 0.9rem;
+}
+
+.task-worker {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+}
